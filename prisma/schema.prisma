@@ -1,0 +1,206 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+generator json {
+  provider = "prisma-json-types-generator"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model users {
+  id                   String                 @id @default(uuid())
+  first_name           String
+  last_name            String
+  email                String                 @unique
+  password             String
+  phone                String?
+  role                 Role                   @default(USER)
+  photo                String?
+  gender               Gender                 @default(UNSAID)
+  birth                DateTime?
+  created_at           DateTime               @default(now())
+  updated_at           DateTime               @updatedAt
+  deleted_at           DateTime?
+  categories           categories[]
+  wallets              wallets[]
+  piggies              piggies[]
+  piggies_transactions piggies_transactions[]
+
+  @@index([first_name, last_name, deleted_at])
+  @@index([deleted_at, created_at(sort: Desc)])
+  @@index([phone, deleted_at])
+}
+
+model categories {
+  id         String       @id @default(uuid())
+  user_id    String
+  name       String
+  icon       String?
+  type       CategoryType
+  created_at DateTime     @default(now())
+  updated_at DateTime     @updatedAt
+  user       users        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  incomes    incomes[]
+  expenses   expenses[]
+
+  @@unique([user_id, name])
+  @@index([user_id, type])
+}
+
+model wallets {
+  id                   String                 @id @default(uuid())
+  user_id              String
+  name                 String
+  balance              Int
+  created_at           DateTime               @default(now())
+  updated_at           DateTime               @updatedAt
+  user                 users                  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  incomes              incomes[]
+  expenses             expenses[]
+  piggies_transactions piggies_transactions[]
+
+  @@unique([user_id, name])
+  @@index([user_id, created_at(sort: Desc)])
+}
+
+model incomes {
+  id           String      @id @default(uuid())
+  wallet_id    String
+  category_id  String?
+  name         String
+  amount       Int
+  received_at  DateTime
+  observation  String?
+  is_effective Boolean?
+  created_at   DateTime    @default(now())
+  updated_at   DateTime    @updatedAt
+  category     categories? @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  wallet       wallets     @relation(fields: [wallet_id], references: [id], onDelete: Cascade)
+
+  @@index([wallet_id, name])
+  @@index([wallet_id, received_at])
+  @@index([wallet_id, category_id])
+  @@index([wallet_id, is_effective])
+  @@index([wallet_id, created_at(sort: Desc)])
+}
+
+model expenses {
+  id             String        @id @default(uuid())
+  wallet_id      String
+  category_id    String?
+  name           String
+  amount         Int
+  paid_at        DateTime
+  payment_method PaymentMethod
+  observation    String?
+  is_effective   Boolean?
+  installments   Int?
+  recurrence     Recurrence?
+  created_at     DateTime      @default(now())
+  updated_at     DateTime      @updatedAt
+  category       categories?   @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  wallet         wallets       @relation(fields: [wallet_id], references: [id], onDelete: Cascade)
+
+  @@index([wallet_id, name])
+  @@index([wallet_id, paid_at])
+  @@index([wallet_id, category_id])
+  @@index([wallet_id, is_effective])
+  @@index([wallet_id, installments])
+  @@index([wallet_id, created_at(sort: Desc)])
+}
+
+model piggies {
+  id             String                 @id @default(uuid())
+  user_id        String
+  name           String
+  description    String?
+  current_amount Int                    @default(0)
+  target_amount  Int?
+  deadline       DateTime?
+  status         PiggyStatus            @default(ACTIVE)
+  priority       PiggyPriority          @default(MEDIUM)
+  color          String?
+  icon           String?
+  cover_image    String?
+  created_at     DateTime               @default(now())
+  updated_at     DateTime               @updatedAt
+  user           users                  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  transactions   piggies_transactions[]
+
+  @@index([user_id, status])
+  @@index([user_id, created_at(sort: Desc)])
+}
+
+model piggies_transactions {
+  id                   String                @id @default(uuid())
+  piggy_id             String
+  wallet_id            String?
+  wallet_name_snapshot String?
+  user_id              String
+  amount               Int
+  type                 PiggyTransactionsType
+  created_at           DateTime              @default(now())
+  wallet               wallets?              @relation(fields: [wallet_id], references: [id], onDelete: SetNull)
+  piggy                piggies               @relation(fields: [piggy_id], references: [id], onDelete: Cascade)
+  user                 users                 @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([piggy_id])
+  @@index([user_id, created_at(sort: Desc)])
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  UNSAID
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  PIX
+  BOLETO
+  DINHEIRO_FISICO
+}
+
+enum Recurrence {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum PiggyTransactionsType {
+  WITHDRAW
+  DEPOSIT
+}
+
+enum PiggyStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum PiggyPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
